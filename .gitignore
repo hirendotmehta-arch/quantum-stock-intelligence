@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/qsi_cache.sqlite3*
+data/*.tmp

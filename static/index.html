@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1d">
+<meta name="description" content="Forensic accounting, adjusted earnings and AI research for every NSE stock">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Quantum Stock Intelligence</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<link rel="stylesheet" href="/static/style.css?v=2.0.0">
+</head>
+<body>
+<header class="topbar">
+  <button id="backBtn" class="iconbtn hidden" aria-label="Back">‹</button>
+  <div class="brand" id="brand"><span class="logo">Q</span><div><b>Quantum</b><small>Stock Intelligence</small></div></div>
+  <div class="topright">
+    <span id="netDot" class="dot" title="Server status"></span>
+    <button id="installBtn" class="chip hidden">Install</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HOME -->
+  <section id="view-home" class="view">
+    <div class="searchwrap">
+      <input id="q" type="search" autocomplete="off" placeholder="Search any NSE company or symbol…" aria-label="Search">
+      <div id="results" class="results"></div>
+    </div>
+    <div id="universeInfo" class="muted small pad"></div>
+    <div class="card">
+      <div class="cardhead"><h3>Recently viewed</h3></div>
+      <div id="recent" class="chips"></div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h3>Watchlist</h3><button class="link" data-go="watch">See all</button></div>
+      <div id="homeWatch"></div>
+    </div>
+    <div class="card note">
+      <b>What this app does</b>
+      <p>For every NSE company: Beneish M, Piotroski F, Altman Z'', Montier C, 15+ forensic red-flag tests with the annual-report note to check, a reported → adjusted → core PAT bridge, exchange-filing surveillance, valuation tools and an AI analyst note.</p>
+      <p class="muted small">Red flags are prompts to investigate, not findings of fraud. Data: Yahoo Finance & NSE public sources. Not investment advice.</p>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="view-report" class="view hidden">
+    <div id="repLoading" class="loading hidden"><div class="spinner"></div><p>Pulling statements & running forensic engine…</p></div>
+    <div id="repError" class="error hidden"></div>
+    <div id="repBody" class="hidden">
+      <div class="rephead">
+        <div class="repid">
+          <h2 id="rName"></h2>
+          <div id="rMeta" class="muted small"></div>
+        </div>
+        <div class="repactions">
+          <button id="starBtn" class="iconbtn" aria-label="Watchlist">☆</button>
+          <button id="refreshBtn" class="iconbtn" aria-label="Refresh">⟳</button>
+        </div>
+      </div>
+      <div class="pricebar"><span id="rPrice" class="price"></span><span id="rChg"></span><span id="rCache" class="muted small"></span></div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="overview" class="on">Overview</button>
+        <button data-tab="forensic">Forensic</button>
+        <button data-tab="adjusted">Adjusted EPS</button>
+        <button data-tab="filings">Filings</button>
+        <button data-tab="ai">AI Analyst</button>
+        <button data-tab="valuation">Valuation</button>
+        <button data-tab="financials">Financials</button>
+      </nav>
+      <div id="tab-overview" class="tab"></div>
+      <div id="tab-forensic" class="tab hidden"></div>
+      <div id="tab-adjusted" class="tab hidden"></div>
+      <div id="tab-filings" class="tab hidden"></div>
+      <div id="tab-ai" class="tab hidden"></div>
+      <div id="tab-valuation" class="tab hidden"></div>
+      <div id="tab-financials" class="tab hidden"></div>
+    </div>
+  </section>
+
+  <!-- SCREENER -->
+  <section id="view-screener" class="view hidden">
+    <div class="card">
+      <div class="cardhead"><h3>Forensic screener · all NSE</h3><span id="scanStamp" class="muted small"></span></div>
+      <div class="presets" id="presets">
+        <button data-preset="redflag">🚩 Red-flag list</button>
+        <button data-preset="manip">Beneish watch</button>
+        <button data-preset="quality">Quality (F≥7)</button>
+        <button data-preset="clean">Clean growers</button>
+        <button data-preset="distress">Distress (Z'')</button>
+        <button data-preset="oneoff">Big one-offs</button>
+      </div>
+      <div class="filters">
+        <input id="fText" placeholder="Name / symbol / sector">
+        <select id="fSort">
+          <option value="risk_d">Risk ↓</option><option value="risk_a">Risk ↑</option>
+          <option value="m_d">Beneish M ↓</option><option value="f_d">Piotroski F ↓</option>
+          <option value="mcap_d">Market cap ↓</option><option value="roce_d">ROCE ↓</option>
+          <option value="revg_d">Revenue growth ↓</option>
+        </select>
+        <label><input type="checkbox" id="fNoFin" checked> Exclude banks/NBFCs</label>
+        <label>Min mcap ₹Cr <input id="fMcap" type="number" inputmode="numeric" value="0" class="num"></label>
+      </div>
+      <div id="scrCount" class="muted small"></div>
+    </div>
+    <div id="scrList"></div>
+  </section>
+
+  <!-- WATCHLIST -->
+  <section id="view-watch" class="view hidden">
+    <div class="card"><div class="cardhead"><h3>Watchlist</h3><span class="muted small">saved on this device</span></div>
+      <div id="watchList"></div></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="view hidden">
+    <div class="card">
+      <h3>AI analyst</h3>
+      <p class="muted small">Free options: Google Gemini key from aistudio.google.com/apikey, or Groq key from console.groq.com/keys. The key is stored only on this phone and sent to your own server over HTTPS. Leave blank to use the server's key (if configured) or the built-in rules engine.</p>
+      <label class="field">Provider
+        <select id="sProvider"><option value="gemini">Google Gemini</option><option value="openai">Groq / OpenAI-compatible</option></select></label>
+      <label class="field">API key <input id="sKey" type="password" autocomplete="off" placeholder="paste key"></label>
+      <label class="field">Model (optional) <input id="sModel" placeholder="gemini-flash-latest / llama-3.3-70b-versatile"></label>
+      <label class="field">Base URL (OpenAI-compatible only) <input id="sBase" placeholder="https://api.groq.com/openai/v1"></label>
+      <div id="aiServer" class="muted small"></div>
+    </div>
+    <div class="card">
+      <h3>Access PIN</h3>
+      <p class="muted small">Needed only if the server has APP_PIN set (recommended on Render).</p>
+      <label class="field">PIN <input id="sPin" type="password" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <button id="saveSettings" class="btn primary wide">Save settings</button>
+    <div class="card">
+      <h3>Data</h3>
+      <div id="dataInfo" class="muted small"></div>
+      <div class="row gap">
+        <button id="refreshUniverse" class="btn">Refresh NSE list</button>
+        <button id="startScan" class="btn">Run full scan (PC mode)</button>
+      </div>
+      <div id="scanStatus" class="muted small"></div>
+      <button id="clearLocal" class="btn danger small">Clear this device's data</button>
+    </div>
+    <div class="card note small">
+      <b>About</b>
+      <p>Quantum Stock Intelligence v2.0 · Forensic models: Beneish (1999), Piotroski (2000), Altman Z''-EM, Montier C-Score (2008). All scores are computed from provider data and can be wrong when the provider's mapping is wrong — always confirm in the audited annual report.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="bottomnav" id="bottomnav">
+  <button data-go="home" class="on"><span>⌕</span>Search</button>
+  <button data-go="screener"><span>▤</span>Screener</button>
+  <button data-go="watch"><span>☆</span>Watchlist</button>
+  <button data-go="settings"><span>⚙</span>Settings</button>
+</nav>
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js?v=2.0.0"></script>
+</body>
+</html>
