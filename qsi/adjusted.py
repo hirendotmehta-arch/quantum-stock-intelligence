@@ -31,6 +31,23 @@ def _g(series, key, i):
     return arr[i] if 0 <= i < len(arr) else None
 
 
+def _shares(is_, i, pat, shares_out):
+    """Pick a trustworthy share count. Yahoo's 'Diluted Average Shares' is occasionally off by
+    orders of magnitude, so cross-check it against PAT / reported EPS and the current count."""
+    dil = _g(is_, "shares_dil", i)
+    eps = _g(is_, "eps_dil", i) or _g(is_, "eps_basic", i)
+    implied = pat / eps if pat and eps else None
+
+    def near(a, b, tol):
+        return a and b and a > 0 and b > 0 and (1 / tol) <= a / b <= tol
+
+    if near(dil, implied, 1.25) or near(dil, shares_out, 2.0):
+        return dil
+    if near(implied, shares_out, 2.0):
+        return implied
+    return shares_out or dil or implied
+
+
 def bridge(company):
     a = company["annual"]
     is_ = a["is"]
@@ -63,7 +80,7 @@ def bridge(company):
         core = adjusted - (other_after or 0)
         core_ex_treasury = core - (int_after or 0)
 
-        shares = _g(is_, "shares_dil", i) or profile.get("shares_out")
+        shares = _shares(is_, i, pat, profile.get("shares_out"))
         cfo = _g(a["cf"], "cfo", i)
         rows.append({
             "period": p,
