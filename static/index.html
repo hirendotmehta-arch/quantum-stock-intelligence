@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
-<link rel="stylesheet" href="/static/style.css?v=2.0.1">
+<link rel="stylesheet" href="/static/style.css?v=2.0.2">
 </head>
 <body>
 <header class="topbar">
@@ -119,6 +119,11 @@
   <!-- SETTINGS -->
   <section id="view-settings" class="view hidden">
     <div class="card">
+      <h3>Access PIN</h3>
+      <p class="muted small">Needed only if the server has APP_PIN set (recommended on Render).</p>
+      <label class="field">PIN <input id="sPin" type="password" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="card">
       <h3>AI analyst</h3>
       <p class="muted small">Free options: Google Gemini key from aistudio.google.com/apikey, or Groq key from console.groq.com/keys. The key is stored only on this phone and sent to your own server over HTTPS. Leave blank to use the server's key (if configured) or the built-in rules engine.</p>
       <label class="field">Provider
@@ -127,11 +132,6 @@
       <label class="field">Model (optional) <input id="sModel" placeholder="gemini-flash-latest / llama-3.3-70b-versatile"></label>
       <label class="field">Base URL (OpenAI-compatible only) <input id="sBase" placeholder="https://api.groq.com/openai/v1"></label>
       <div id="aiServer" class="muted small"></div>
-    </div>
-    <div class="card">
-      <h3>Access PIN</h3>
-      <p class="muted small">Needed only if the server has APP_PIN set (recommended on Render).</p>
-      <label class="field">PIN <input id="sPin" type="password" inputmode="numeric" autocomplete="off"></label>
     </div>
     <button id="saveSettings" class="btn primary wide">Save settings</button>
     <div class="card">
@@ -157,7 +157,16 @@
   <button data-go="watch"><span>☆</span>Watchlist</button>
   <button data-go="settings"><span>⚙</span>Settings</button>
 </nav>
+<div id="pinModal" class="pinmodal hidden" role="dialog" aria-modal="true">
+  <div class="pinbox">
+    <h3>Enter your app PIN</h3>
+    <p class="muted small">The same PIN you set as APP_PIN on Render. Asked once — it is saved on this phone.</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+    <div id="pinErr" class="err"></div>
+    <button id="pinGo" class="btn primary">Unlock</button>
+  </div>
+</div>
 <div id="toast" class="toast hidden"></div>
-<script src="/static/app.js?v=2.0.1"></script>
+<script src="/static/app.js?v=2.0.2"></script>
 </body>
 </html>

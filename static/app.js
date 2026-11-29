@@ -34,7 +34,7 @@ async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
   let d = {};
   try { d = await r.json(); } catch {}
-  if (r.status === 401 && d.pin_required) { toast("This server needs a PIN — enter it in Settings"); go("settings"); throw new Error("PIN required"); }
+  if (r.status === 401 && d.pin_required) { showPin(LS.get("settings", {}).pin ? "That PIN was not accepted. Try again." : ""); throw new Error("PIN required"); }
   if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
   return d;
 }
@@ -580,9 +580,23 @@ $("clearLocal").onclick = () => { if (confirm("Delete watchlist, adjustments, sa
 // Settings dialog uses confirm() deliberately — simple and native on mobile.
 
 /* ---------------- boot ---------------- */
+function showPin(msg) { $("pinErr").textContent = msg || ""; $("pinModal").classList.remove("hidden"); setTimeout(() => $("pinInput").focus(), 50); }
+async function tryPin() {
+  const pin = $("pinInput").value.trim(); if (!pin) { $("pinErr").textContent = "Enter the PIN"; return; }
+  $("pinGo").disabled = true; $("pinGo").textContent = "Checking…";
+  try {
+    const r = await fetch("/api/search?q=tcs", { headers: { "X-App-Pin": pin } });
+    if (r.status === 401) { $("pinErr").textContent = "Wrong PIN — use the APP_PIN value from Render."; }
+    else { LS.set("settings", { ...LS.get("settings", {}), pin }); $("pinModal").classList.add("hidden"); $("pinInput").value = ""; toast("Unlocked — PIN saved on this phone"); route(); }
+  } catch { $("pinErr").textContent = "Server not reachable — check internet and try again."; }
+  $("pinGo").disabled = false; $("pinGo").textContent = "Unlock";
+}
+$("pinGo").onclick = tryPin;
+$("pinInput").addEventListener("keydown", (e) => e.key === "Enter" && tryPin());
 async function ping() {
   try { state.health = await (await fetch("/api/health")).json(); $("netDot").className = "dot ok"; }
   catch { $("netDot").className = "dot bad"; }
+  if (state.health && state.health.pin_required && !LS.get("settings", {}).pin) showPin("");
   if (!$("view-home").classList.contains("hidden")) renderHome();
 }
 let deferredPrompt = null;
