@@ -98,7 +98,10 @@ def run(limit=None, workers=3, pause=0.6, resume=True, symbols=None, log=print):
             except Exception as e:
                 errors.append(s)
                 state["errors"] += 1
-                log(f"  ! {s}: {str(e)[:100]}")
+                import traceback
+                tb = traceback.extract_tb(e.__traceback__)
+                where = f"{tb[-1].filename.rsplit('/', 1)[-1]}:{tb[-1].lineno}" if tb else "?"
+                log(f"  ! {s}: {str(e)[:100]} @ {where}")
             state["done"] += 1
             state["current"] = s
             if i % 50 == 0:

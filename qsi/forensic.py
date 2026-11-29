@@ -157,8 +157,10 @@ def yearly_metrics(b: Book):
 # ----------------------------------------------------------------------------- models
 
 def beneish(b: Book, t):
+    if t is None or t < 1:
+        return {"available": False, "reason": "Needs two consecutive annual periods."}
     p = t - 1
-    if t is None or p < 0:
+    if p < 0:
         return {"available": False, "reason": "Needs two consecutive annual periods."}
     imputed = []
 
@@ -168,7 +170,7 @@ def beneish(b: Book, t):
     rev_t, rev_p = b.g("revenue", t), b.g("revenue", p)
     rec_t, rec_p = b.g("receivables", t), b.g("receivables", p)
     ta_t, ta_p = b.g("total_assets", t), b.g("total_assets", p)
-    if not need(rev_t, rev_p, ta_t, ta_p) or rev_p == 0 or rev_t == 0:
+    if not need(rev_t, rev_p, ta_t, ta_p) or rev_p == 0 or rev_t == 0 or not ta_t or not ta_p:
         return {"available": False, "reason": "Revenue or total assets missing for the comparison years."}
 
     # 1 DSRI
@@ -247,8 +249,10 @@ def beneish(b: Book, t):
 
 
 def piotroski(b: Book, t):
+    if t is None or t < 1:
+        return {"available": False, "reason": "Needs two consecutive annual periods."}
     p = t - 1
-    if t is None or p < 0:
+    if p < 0:
         return {"available": False, "reason": "Needs two consecutive annual periods."}
     tests = []
 
@@ -309,8 +313,10 @@ def altman(b: Book, t):
 
 
 def montier(b: Book, t):
+    if t is None or t < 1:
+        return {"available": False, "reason": "Needs two consecutive annual periods."}
     p = t - 1
-    if t is None or p < 0:
+    if p < 0:
         return {"available": False, "reason": "Needs two consecutive annual periods."}
     tests = []
 
@@ -550,7 +556,7 @@ def red_flags(b: Book, t, years, profile):
 
     # 12. Recurring "one-offs"
     unus = [b.g("unusual", i) for i in rng]
-    nz = [u for u in unus if u is not None and abs(u) > 0.02 * abs(b.g("pat", t) or 1)]
+    nz = [u for u in unus if u is not None and abs(u) > 0.05 * abs(b.g("pat", t) or 1)]
     if len(nz) >= 3:
         flag("recurring_oneoffs", "medium", "Earnings quality", "\"One-off\" items recur almost every year",
              "Exceptional / unusual items that appear year after year are arguably part of normal business; treat adjusted profit with caution.",
