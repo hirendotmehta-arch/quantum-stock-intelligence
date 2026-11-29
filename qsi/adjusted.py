@@ -53,7 +53,8 @@ def bridge(company):
             unusual_after = unusual - unusual_tax
         else:
             unusual_tax = unusual_after = None
-        adjusted = pat - (unusual_after or 0)
+        disc = _g(is_, "disc_ops", i)  # already after tax
+        adjusted = pat - (unusual_after or 0) - (disc or 0)
 
         other = _g(is_, "other_nonop", i)
         int_inc = _g(is_, "interest_inc", i)
@@ -68,6 +69,7 @@ def bridge(company):
             "period": p,
             "reported_pat": pat,
             "unusual_pretax": unusual, "unusual_tax": unusual_tax, "unusual_after_tax": unusual_after,
+            "discontinued_ops": disc,
             "adjusted_pat": adjusted,
             "other_nonop_after_tax": other_after, "interest_income_after_tax": int_after,
             "core_pat": core, "core_pat_ex_treasury": core_ex_treasury,
@@ -103,5 +105,5 @@ def bridge(company):
             if abs(diff) > 15:
                 notes.append(f"Yahoo's own 'Normalized Income' differs from our adjusted PAT by {diff:+.0f}% — definitions differ; check the source notes.")
     return {"rows": rows, "valuation": val, "notes": notes,
-            "method": "Adjusted = Reported − after-tax unusual items. Core = Adjusted − after-tax other non-operating income. "
+            "method": "Adjusted = Reported − after-tax unusual items − discontinued operations. Core = Adjusted − after-tax other non-operating income. "
                       "Tax on unusual items uses the provider's figure when available, otherwise the effective rate (fallback 25%)."}

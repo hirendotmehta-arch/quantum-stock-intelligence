@@ -46,6 +46,7 @@ IS_MAP = {
     "tax_unusual": ["Tax Effect Of Unusual Items"],
     "tax_rate_calc": ["Tax Rate For Calcs"],
     "normalized_income": ["Normalized Income"],
+    "disc_ops": ["Net Income Discontinuous Operations", "Net Income From Discontinuous Operations"],
     "eps_basic": ["Basic EPS"],
     "eps_dil": ["Diluted EPS"],
     "shares_dil": ["Diluted Average Shares", "Basic Average Shares"],
@@ -168,6 +169,15 @@ def fetch_company(yahoo_symbol, force=False):
     return data
 
 
+def _fx_rate(yf, src, dst):
+    try:
+        h = yf.Ticker(f"{src}{dst}=X").history(period="5d")
+        v = float(h["Close"].dropna().iloc[-1])
+        return v if v > 0 else None
+    except Exception:
+        return None
+
+
 def _fetch_live(yahoo_symbol):
     import yfinance as yf  # imported lazily so the app starts fast
 
@@ -230,11 +240,29 @@ def _fetch_live(yahoo_symbol):
     profile["is_financial"] = _is_financial(profile)
 
     annual = {"periods": periods, "is": align(a_periods, a_is), "bs": align(b_periods, a_bs), "cf": align(c_periods, a_cf)}
+    quarterly = {"periods": q_periods[-8:], "is": {k: v[-8:] for k, v in q_is.items()}}
+
+    # Some Indian companies (e.g. Infosys) file on Yahoo in USD while the share trades in INR.
+    # Convert statements to the trading currency so every ratio, EPS and P/E is consistent.
+    fx_note = None
+    fin_cur, px_cur = profile["currency"], profile["price_currency"]
+    if fin_cur and px_cur and fin_cur != px_cur:
+        rate = _fx_rate(yf, fin_cur, px_cur)
+        if rate:
+            NOT_MONEY = {"tax_rate_calc", "shares_dil", "shares"}
+            for block in (annual["is"], annual["bs"], annual["cf"], quarterly["is"]):
+                for k, arr in block.items():
+                    if k not in NOT_MONEY:
+                        block[k] = [None if v is None else v * rate for v in arr]
+            fx_note = f"Statements converted from {fin_cur} to {px_cur} at {rate:.4f} (latest rate)."
+            profile["currency"] = px_cur
+        else:
+            fx_note = f"Statements are in {fin_cur} but price is in {px_cur}; FX rate unavailable, P/E may be wrong."
     missing = [f"{grp}.{k}" for grp in ("is", "bs", "cf") for k, v in annual[grp].items() if not any(x is not None for x in v)]
     return {
         "symbol": yahoo_symbol.rsplit(".", 1)[0], "yahoo": yahoo_symbol, "profile": profile,
-        "annual": annual, "quarterly": {"periods": q_periods[-8:], "is": {k: v[-8:] for k, v in q_is.items()}},
+        "annual": annual, "quarterly": quarterly,
         "prices": prices,
         "meta": {"retrieved_at": datetime.now(timezone.utc).isoformat(), "provider": "Yahoo Finance (yfinance)",
-                 "missing": missing, "annual_periods": len(periods)},
+                 "missing": missing, "annual_periods": len(periods), "fx_note": fx_note},
     }

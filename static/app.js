@@ -140,6 +140,7 @@ function renderReport() {
   $("rChg").innerHTML = isNum(ch) ? `<span class="${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "▲" : "▼"} ${nf(Math.abs(ch), 2)}%</span>` : "";
   $("rCache").textContent = c.meta.from_cache ? `cached · ${new Date(c.meta.retrieved_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}` : "live";
   if (c.meta.warning) toast(c.meta.warning, 4000);
+  if (c.meta.fx_note) $("rCache").textContent += " · " + c.meta.fx_note.split(" (")[0];
   updateStar();
   // remember in recent + refresh watchlist score
   const entry = { symbol: c.symbol, name: p.name, risk: f.risk.score, grade: f.risk.grade, ts: Date.now() };
@@ -228,7 +229,7 @@ const RENDER = {};
 RENDER.overview = (el) => {
   const { company: c, forensic: f, bridge: br } = state.rep, p = c.profile, ys = f.years, last = ys[ys.length - 1] || {}, bl = br.rows[br.rows.length - 1] || {};
   const m = [
-    ["Market cap", p.market_cap ? `₹${cr(p.market_cap)} Cr` : "—"], ["P/E (reported)", x(p.trailing_pe, 1)],
+    ["Market cap", p.market_cap ? `₹${cr(p.market_cap)} Cr` : "—"], ["P/E TTM (Yahoo)", x(p.trailing_pe, 1)],
     ["P/E (adjusted)", x(br.valuation.adjusted_pe, 1)], ["P/B", x(p.pb, 1)],
     ["ROCE", pct(last.roce)], ["ROE", pct(last.roe)], ["Revenue growth", pct(last.rev_growth)], ["CFO / PAT", x(last.cfo_pat)],
     ["Debt / equity", x(last.debt_equity)], ["Interest cover", x(last.interest_cover, 1)],
@@ -308,6 +309,7 @@ RENDER.adjusted = (el) => {
   const L = rows[rows.length - 1];
   const steps = [{ label: "Reported PAT", value: L.reported_pat / 1e7, total: true }];
   if (isNum(L.unusual_after_tax) && L.unusual_after_tax) steps.push({ label: "Less one-offs", value: -L.unusual_after_tax / 1e7 });
+  if (isNum(L.discontinued_ops) && L.discontinued_ops) steps.push({ label: "Less disc. ops", value: -L.discontinued_ops / 1e7 });
   steps.push({ label: "Adjusted PAT", value: L.adjusted_pat / 1e7, total: true });
   if (isNum(L.other_nonop_after_tax) && L.other_nonop_after_tax) steps.push({ label: "Less other inc.", value: -L.other_nonop_after_tax / 1e7 });
   steps.push({ label: "Core PAT", value: L.core_pat / 1e7, total: true });
@@ -318,7 +320,7 @@ RENDER.adjusted = (el) => {
     <p class="muted small">${esc(br.method)}</p></div>
   <div class="card"><h3>Year by year (₹ Cr)</h3><div class="tablewrap"><table><thead><tr><th></th>${rows.map((r) => `<th>${yr(r.period)}</th>`).join("")}</tr></thead><tbody>
     ${line("Reported PAT", "reported_pat")}${line("Unusual items (pre-tax)", "unusual_pretax")}${line("Tax on unusual", "unusual_tax")}
-    ${line("Adjusted PAT", "adjusted_pat", cr, "total")}${line("Other non-op inc. (post-tax)", "other_nonop_after_tax")}${line("Core PAT", "core_pat", cr, "total")}
+    ${rows.some((r) => r.discontinued_ops) ? line("Discontinued ops (post-tax)", "discontinued_ops") : ""}${line("Adjusted PAT", "adjusted_pat", cr, "total")}${line("Other non-op inc. (post-tax)", "other_nonop_after_tax")}${line("Core PAT", "core_pat", cr, "total")}
     ${line("Core ex-treasury interest", "core_pat_ex_treasury")}${line("Yahoo 'Normalized'", "provider_normalized")}
     ${line("Reported EPS ₹", "reported_eps", (v) => nf(v, 2))}${line("Adjusted EPS ₹", "adjusted_eps", (v) => nf(v, 2), "total")}${line("Core EPS ₹", "core_eps", (v) => nf(v, 2))}
     ${line("CFO / adjusted PAT", "cfo_to_adjusted", (v) => x(v))}${line("Tax rate used", "tax_rate", (v) => pct(v * 100, 0))}
