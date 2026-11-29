@@ -82,6 +82,12 @@ def health():
                     "pin_required": bool(config.APP_PIN), "scan_running": scanner.state["running"]})
 
 
+@app.get("/api/auth/check")
+@require_pin
+def api_auth_check():
+    return jsonify({"ok": True})
+
+
 @app.get("/api/search")
 @require_pin
 def api_search():

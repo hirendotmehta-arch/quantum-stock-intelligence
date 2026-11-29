@@ -31,7 +31,11 @@ function headers() {
   return h;
 }
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), path.startsWith("/api/ai") ? 120000 : 75000);
+  let r;
+  try { r = await fetch(path, { ...opts, signal: ctl.signal, headers: { ...headers(), ...(opts.headers || {}) } }); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "Server took too long (it may be waking up). Try again in a minute." : "Server not reachable — check internet."); }
+  finally { clearTimeout(timer); }
   let d = {};
   try { d = await r.json(); } catch {}
   if (r.status === 401 && d.pin_required) { showPin(LS.get("settings", {}).pin ? "That PIN was not accepted. Try again." : ""); throw new Error("PIN required"); }
@@ -585,10 +589,15 @@ async function tryPin() {
   const pin = $("pinInput").value.trim(); if (!pin) { $("pinErr").textContent = "Enter the PIN"; return; }
   $("pinGo").disabled = true; $("pinGo").textContent = "Checking…";
   try {
-    const r = await fetch("/api/search?q=tcs", { headers: { "X-App-Pin": pin } });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+    $("pinErr").textContent = "If the server was asleep this can take up to 60 seconds…";
+    let r = await fetch("/api/auth/check", { headers: { "X-App-Pin": pin }, signal: ctl.signal, cache: "no-store" });
+    if (r.status === 404) r = await fetch("/api/health", { cache: "no-store", signal: ctl.signal });  // older server build
+    clearTimeout(timer);
     if (r.status === 401) { $("pinErr").textContent = "Wrong PIN — use the APP_PIN value from Render."; }
+    else if (!r.ok) { $("pinErr").textContent = `Server is starting up (${r.status}). Wait a minute and tap Unlock again.`; }
     else { LS.set("settings", { ...LS.get("settings", {}), pin }); $("pinModal").classList.add("hidden"); $("pinInput").value = ""; toast("Unlocked — PIN saved on this phone"); route(); }
-  } catch { $("pinErr").textContent = "Server not reachable — check internet and try again."; }
+  } catch (e) { $("pinErr").textContent = e.name === "AbortError" ? "Server is waking up or redeploying. Wait 1 minute, then tap Unlock again." : "Server not reachable — check internet and try again."; }
   $("pinGo").disabled = false; $("pinGo").textContent = "Unlock";
 }
 $("pinGo").onclick = tryPin;

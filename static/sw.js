@@ -1,6 +1,6 @@
 /* Service worker: app shell cache-first, API network-only (the app keeps its own offline copies). */
-const VERSION = "qsi-v2.0.2";
-const SHELL = ["/", "/static/style.css?v=2.0.2", "/static/app.js?v=2.0.2", "/manifest.webmanifest",
+const VERSION = "qsi-v2.0.3";
+const SHELL = ["/", "/static/style.css?v=2.0.3", "/static/app.js?v=2.0.3", "/manifest.webmanifest",
   "/static/icons/icon-192.png", "/static/icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
