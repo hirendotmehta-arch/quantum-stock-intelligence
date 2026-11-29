@@ -5,6 +5,7 @@ It is refreshed automatically once a week on the server and by the nightly GitHu
 Action. A small seed list ships with the app so search still works offline on first run.
 """
 import csv
+import os
 import io
 import threading
 import time
@@ -13,8 +14,13 @@ import requests
 
 from .config import UNIVERSE_CSV, USER_AGENT
 
-NSE_MAIN = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
-NSE_SME = "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv"
+NSE_MAIN = ["https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
+            "https://archives.nseindia.com/content/equities/EQUITY_L.csv"]
+NSE_SME = ["https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv",
+           "https://archives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv"]
+# Last-resort copy: the universe.csv committed to the GitHub repo by the nightly Action.
+GITHUB_COPY = os.environ.get("UNIVERSE_URL", "https://raw.githubusercontent.com/hirendotmehta-arch/"
+                             "quantum-stock-intelligence/main/data/universe.csv")
 YAHOO_SEARCH = "https://query2.finance.yahoo.com/v1/finance/search"
 
 SEED = [
@@ -73,25 +79,48 @@ def _parse_nse_csv(text, board):
     return out
 
 
-def refresh_from_nse(timeout=20):
-    """Download the official NSE master lists. Returns number of symbols saved."""
-    s = requests.Session()
-    s.headers.update({"User-Agent": USER_AGENT, "Accept": "text/csv,*/*", "Referer": "https://www.nseindia.com/"})
-    rows = []
-    for url, board in ((NSE_MAIN, "MAIN"), (NSE_SME, "SME")):
+def _get_csv(s, urls, timeout):
+    for url in urls:
         try:
             r = s.get(url, timeout=timeout)
             r.raise_for_status()
-            rows.extend(_parse_nse_csv(r.text, board))
+            if "SYMBOL" in r.text[:200].upper():
+                return r.text
         except Exception:
             continue
+    return None
+
+
+def refresh_from_nse(timeout=20):
+    """Download the official NSE master lists (with mirrors), falling back to the copy kept
+    in the GitHub repo. Returns number of symbols saved (0 = nothing usable found)."""
+    s = requests.Session()
+    s.headers.update({"User-Agent": USER_AGENT, "Accept": "text/csv,*/*", "Referer": "https://www.nseindia.com/"})
+    try:
+        s.get("https://www.nseindia.com/", timeout=10)  # cookies help with NSE's bot filter
+    except Exception:
+        pass
+    rows = []
+    main = _get_csv(s, NSE_MAIN, timeout)
+    if main:
+        rows.extend(_parse_nse_csv(main, "MAIN"))
+        sme = _get_csv(s, NSE_SME, timeout)
+        if sme:
+            rows.extend(_parse_nse_csv(sme, "SME"))
+    if len(rows) < 500 and GITHUB_COPY:
+        try:
+            r = requests.get(GITHUB_COPY, timeout=timeout)
+            r.raise_for_status()
+            rows = [dict(x) for x in csv.DictReader(io.StringIO(r.text)) if x.get("symbol")]
+        except Exception:
+            rows = []
     if len(rows) < 500:  # sanity check — refuse to overwrite a good list with a partial one
         return 0
     seen, uniq = set(), []
     for r in rows:
         if r["symbol"] not in seen:
             seen.add(r["symbol"])
-            uniq.append(r)
+            uniq.append({k: r.get(k, "") for k in ("symbol", "name", "isin", "series", "board")})
     with open(UNIVERSE_CSV, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["symbol", "name", "isin", "series", "board"])
         w.writeheader()
@@ -118,12 +147,15 @@ def load():
 
 
 def maybe_refresh_in_background(max_age_days=7):
-    """Called at server start: refresh the master list if it is missing or older than a week."""
+    """Called at server start: refresh the master list if missing/stale, retrying for ~1 hour."""
     def run():
-        try:
-            refresh_from_nse()
-        except Exception:
-            pass
+        for wait in (0, 30, 60, 120, 300, 600, 900, 1800):
+            time.sleep(wait)
+            try:
+                if refresh_from_nse():
+                    return
+            except Exception:
+                pass
     stale = (not UNIVERSE_CSV.exists()) or (time.time() - UNIVERSE_CSV.stat().st_mtime > max_age_days * 86400)
     if stale:
         threading.Thread(target=run, daemon=True).start()
