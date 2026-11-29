@@ -24,11 +24,12 @@ jobs:
       - name: Run scan
         run: |
           if [ -n "${{ github.event.inputs.limit }}" ]; then LIM="--limit ${{ github.event.inputs.limit }}"; fi
-          python scan.py --refresh-universe --workers 2 --pause 1.0 --no-resume $LIM
+          python scan.py --workers 2 --pause 1.0 --no-resume $LIM
       - name: Commit results
         run: |
           git config user.name "qsi-bot"
           git config user.email "qsi-bot@users.noreply.github.com"
-          git add data/scan_results.json data/universe.csv || true
+          git add data/scan_results.json || true
           git diff --cached --quiet || git commit -m "Nightly forensic scan $(date -u +%F)"
+          git pull --rebase -q origin main
           git push

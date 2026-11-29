@@ -1,12 +1,17 @@
 name: Refresh NSE stock list
+# Runs every trading day after market close. The stored list is fully replaced by NSE's
+# official master file, so new listings (IPOs, SME) are added and delisted/suspended
+# companies are removed. Changes are logged in data/universe_changes.log and in the
+# commit message. A commit (and therefore a Render redeploy) happens only if the list changed.
 on:
   workflow_dispatch:
   push:
     paths: [".github/workflows/refresh-universe.yml"]
   schedule:
-    - cron: "41 2 * * 1"   # Mondays 08:11 IST
+    - cron: "7 14 * * 1-5"   # 19:37 IST, Monday–Friday
 permissions:
   contents: write
+concurrency: refresh-universe
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -17,13 +22,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
-      - name: Download NSE master list
-        run: |
-          python -c "import sys; sys.path.insert(0,'.'); from qsi import universe; n=universe.refresh_from_nse(); print('symbols:', n); sys.exit(0 if n else 1)"
-      - name: Commit
+      - name: Download NSE master list and compare
+        id: diff
+        run: python scripts/refresh_universe.py
+      - name: Commit if changed
         run: |
           git config user.name "qsi-bot"
           git config user.email "qsi-bot@users.noreply.github.com"
-          git add data/universe.csv
-          git diff --cached --quiet || git commit -m "Refresh NSE stock list $(date -u +%F)"
+          git add data/universe.csv data/universe_changes.log
+          if git diff --cached --quiet; then echo "No listing changes today."; exit 0; fi
+          git commit -m "NSE list: $(cat /tmp/universe_summary.txt)"
+          git pull --rebase -q origin main
           git push
